@@ -4,7 +4,14 @@ version = "0.1.0"
 description = "A template for payloads written in Python. Our AirbrakesV2 repo also follows this template."
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = ["firm-client>=1.2.2", "polars", "msgspec", "colorama", "numpy"]
+dependencies = [
+    "firm-client>=1.2.2",
+    "polars",
+    "msgspec",
+    "colorama",
+    "numpy",
+    "tzdata>=2026.2",
+]
 
 [dependency-groups]
 dev = [

@@ -5,16 +5,16 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
-from payload.data_handling.data_processor import DataProcessor
 from payload.data_handling.packets.context_data_packet import ContextDataPacket
-from payload.data_handling.packets.processor_data_packet import ProcessorDataPacket
 from payload.state import StandbyState, State
 
 if TYPE_CHECKING:
     from firm_client import FIRMDataPacket
 
     from payload.base_classes.base_firm import BaseFIRM
+    from payload.data_handling.data_processor import DataProcessor
     from payload.data_handling.logger import Logger
+    from payload.data_handling.packets.processor_data_packet import ProcessorDataPacket
 
 
 class Context:
@@ -41,9 +41,7 @@ class Context:
         "state",
     )
 
-    def __init__(
-        self,firm: BaseFIRM, logger: Logger, data_processor: DataProcessor
-    ) -> None:
+    def __init__(self, firm: BaseFIRM, logger: Logger, data_processor: DataProcessor) -> None:
         self.logger = logger
         self.firm = firm
         self.data_processor = data_processor
@@ -58,7 +56,6 @@ class Context:
     def start(self):
         self.firm.start()
         self.logger.start()
-
 
     def stop(self):
         self.firm.stop()

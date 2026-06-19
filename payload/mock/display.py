@@ -43,7 +43,7 @@ class FlightDisplay:
         "end_mock_natural",
     )
 
-    def __init__(self, context: 'Context', args: 'argparse.Namespace') -> None:
+    def __init__(self, context: Context, args: argparse.Namespace) -> None:
         """
         Initializes the FlightDisplay object.
 
@@ -62,7 +62,7 @@ class FlightDisplay:
             target=self.update_display, daemon=True, name="Real Time Display Thread"
         )
         self._current_pid = os.getpid()
-        
+
         # Create events to signal the end of the replay.
         self.end_mock_natural = threading.Event()
         self.end_mock_interrupted = threading.Event()
@@ -116,14 +116,12 @@ class FlightDisplay:
         while self._running:
             self._update_display()
 
-            # If we are running a real flight, check if there is any cause of concern:
-            if self._args.mode == "real":
-                # We will stop the display when the rocket takes off (performance reasons)
-                if self._context.state.name == "MotorBurnState":
-                    self._update_display(DisplayEndingType.TAKEOFF)
-                    break
+            # If we are running a real flight, end the display when we launch:
+            if self._args.mode == "real" and self._context.state.name == "MotorBurnState":
+                self._update_display(DisplayEndingType.TAKEOFF)
+                break
 
-            time.sleep(0.01)  # Don't hog the CPU
+            time.sleep(0.05)  # Don't hog the CPU
 
         # The program has ended, so we print the final display, depending on how it ended:
         if self.end_mock_natural.is_set():

@@ -116,7 +116,7 @@ class DataProcessor:
             return 0.0
         return self._last_data_packet.timestamp_seconds
 
-    def update(self, data_packets: list['FIRMDataPacket']) -> None:
+    def update(self, data_packets: list[FIRMDataPacket]) -> None:
         """
         Updates the data points to process.
 
@@ -151,7 +151,7 @@ class DataProcessor:
                 ),
                 dtype=np.float64,
             )
-            
+
             self._max_altitude = max(self._current_altitudes.max(), self._max_altitude)
             self._max_vertical_velocity = max(
                 self._vertical_velocities.max(), self._max_vertical_velocity
@@ -185,14 +185,13 @@ class DataProcessor:
         :return: A numpy array of the current altitudes of the rocket at each data point
         """
         # Get the pressure altitudes from the data points and zero out the initial altitude
-        altitudes = np.array(
+        return np.array(
             [
                 data_packet.est_position_z_meters - (self._initial_altitude or 0.0)
                 for data_packet in self._data_packets
             ],
-            dtype=np.float64
+            dtype=np.float64,
         )
-        return altitudes
 
     def _calculate_time_differences(self) -> npt.NDArray[np.float64]:
         """

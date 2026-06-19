@@ -1,4 +1,5 @@
 """The constants for the payload."""
+
 from enum import StrEnum
 from pathlib import Path
 
@@ -71,6 +72,7 @@ GRAVITY_METERS_PER_SECOND_SQUARED = 9.81
 """The acceleration due to gravity, used for converting gs to meters per second squared."""
 
 # ------------------------ Display Configuration ------------------------
+
 
 class DisplayEndingType(StrEnum):
     """Enum that represents the different ways the display can end."""

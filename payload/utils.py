@@ -1,6 +1,7 @@
 """
 File which contains utility functions which can be reused in the project.
 """
+
 import argparse
 import queue
 from pathlib import Path
@@ -64,33 +65,14 @@ def get_all_packets_from_queue(packet_queue: queue.SimpleQueue, block: bool) -> 
 
 def arg_parser() -> argparse.Namespace:
     """Parse CLI arguments for the payload program."""
+    parser = argparse.ArgumentParser(description="Run payload in real, mock, or pretend mode.")
 
-    parser = argparse.ArgumentParser(
-        description="Run payload in real, mock, or pretend mode."
-    )
-
-    mode_group = parser.add_mutually_exclusive_group()
-
-    mode_group.add_argument(
-        "-m",
-        "--mock",
+    # A single optional argument for the file path
+    parser.add_argument(
+        "path",
+        nargs="?",
         type=Path,
-        metavar="FILE",
-        help=(
-            "Run in mock mode using the given flight data file. "
-            "If provided, mode will be set to 'mock'."
-        ),
-    )
-
-    mode_group.add_argument(
-        "-p",
-        "--pretend",
-        type=Path,
-        metavar="FILE",
-        help=(
-            "Run in pretend mode using the given .FRM file. "
-            "If provided, mode will be set to 'pretend'."
-        ),
+        help="Path to the flight data file (required for mock and pretend modes).",
     )
 
     parser.add_argument(
@@ -107,20 +89,4 @@ def arg_parser() -> argparse.Namespace:
         help="Run replay at full speed (mock mode only).",
     )
 
-    args = parser.parse_args()
-
-    # Derive mode from arguments
-    if args.mock is not None:
-        args.mode = "mock"
-        args.path = args.mock
-    elif args.pretend is not None:
-        args.mode = "pretend"
-        args.path = args.pretend
-
-        if args.pretend.suffix.lower() != ".frm":
-            parser.error("--pretend requires a .FRM file")
-    else:
-        args.mode = "real"
-        args.path = None
-
-    return args
+    return parser.parse_args()

@@ -3,14 +3,16 @@
 import queue
 import threading
 import time
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-import msgspec
 import polars as pl
 from firm_client import FIRMDataPacket
 
 from payload.base_classes.base_firm import BaseFIRM
 from payload.constants import SERIAL_TIMEOUT_SECONDS, STOP_SIGNAL
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class MockFIRM(BaseFIRM):
@@ -33,41 +35,24 @@ class MockFIRM(BaseFIRM):
 
     def __init__(
         self,
+        log_file_path: Path,
         real_time_replay: bool = False,
-        log_file_path: Path | None = None,
-        start_after_log_buffer: bool = True,
     ):
         """
         Initializes the MockFIRM.
 
+        :param log_file_path: CSV log file path.
         :param real_time_replay: If True, packets are emitted with
             delays matching their original timestamps. If False, packets
             are emitted as fast as possible.
-        :param log_file_path: Optional path to a specific CSV log file.
-        :param start_after_log_buffer: Whether to send the data packets only after the log buffer
-            was filled for Standby state.
         """
-        # 1. Resolve Log File Path
         self._log_file_path = log_file_path
-        if self._log_file_path is None:
-            # Default to finding the first CSV in launch_data
-            root_dir = Path(__file__).parent.parent.parent
-            launch_data_dir = root_dir / "launch_data"
-
-            # Use glob to find files
-            potential_files = list(launch_data_dir.rglob("*.csv"))
-            if potential_files:
-                self._log_file_path = potential_files[0]
-            else:
-                self._log_file_path = Path("launch_data/jackpot_launch_1.csv")
-
-        self._log_file_path = self._log_file_path
 
         # Set up a queue and thread
         self._queued_packets: queue.SimpleQueue[FIRMDataPacket | str] = queue.SimpleQueue()
         self._data_fetch_thread = threading.Thread(
             target=self._fetch_data_loop,
-            args=(real_time_replay, start_after_log_buffer),
+            args=(real_time_replay,),
             name="Mock FIRM Thread",
             daemon=True,
         )
@@ -163,8 +148,7 @@ class MockFIRM(BaseFIRM):
             **kwargs,
         ).select(self._needed_fields)
 
-
-    def _read_file(self, real_time_replay: bool, start_after_log_buffer: bool = False) -> None:
+    def _read_file(self, real_time_replay: bool) -> None:
         """
         Reads the CSV, converts rows to FIRMDataPackets, and manages replay
         timing.
@@ -204,7 +188,6 @@ class MockFIRM(BaseFIRM):
     def _fetch_data_loop(
         self,
         real_time_replay: bool,
-        start_after_log_buffer: bool = False,
     ) -> None:
         """
         :param real_time_replay: Whether to mimic a real flight by sleeping for a set period, or run
@@ -215,7 +198,7 @@ class MockFIRM(BaseFIRM):
         """The main thread loop."""
         self._is_running.set()
 
-        self._read_file(real_time_replay, start_after_log_buffer)
+        self._read_file(real_time_replay)
 
         self._is_running.clear()
         # If we don't put the STOP_SIGNAL in the queue, the main thread will wait till
