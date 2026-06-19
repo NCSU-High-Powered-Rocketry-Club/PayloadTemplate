@@ -1,0 +1,6 @@
+.venv
+.idea/
+.vscode/
+.ruff_cache/
+
+logs/
