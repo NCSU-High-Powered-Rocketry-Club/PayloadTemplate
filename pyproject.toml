@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A template for payloads written in Python. Our AirbrakesV2 repo also follows this template."
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = ["firm-client>=1.2.2", "polars"]
+dependencies = ["firm-client>=1.2.2", "polars", "msgspec", "colorama", "numpy"]
 
 [dependency-groups]
 dev = [
@@ -48,8 +48,18 @@ select = [
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
 
+[tool.ruff.lint.per-file-ignores]
+"main.py" = ["T201"]
+"payload/mock/display.py" = ["T201"]
+"tests/*.py" = ["T20", "S101", "D100", "ARG001", "RUF012"]
+
 [tool.ty.environment]
 root = ["./payload"]
 
 [tool.ty.src]
 exclude = ["tests", "scripts"]
+
+[project.scripts]
+mock = "payload.main:run_mock_flight"
+real = "payload.main:run_real_flight"
+pretend = "payload.main:run_pretend_flight"

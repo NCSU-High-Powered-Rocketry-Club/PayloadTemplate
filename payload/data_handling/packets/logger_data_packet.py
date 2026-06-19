@@ -17,18 +17,6 @@ class LoggerDataPacket(msgspec.Struct, array_like=True, kw_only=True):
     timestamp_epoch: str | None
     state_letter: str | None
 
-    # Zombie Packets
-    nitrogen: float | None = None
-    pH: float | None = None
-    electrical_conductivity: float | None = None
-
-    activating_legs: bool | None = None
-    checking_orientation: bool | None = None
-
-    # Grave packets
-    ejecting_zombie: bool | None = None
-    latch: bool | None = None
-
     # Estimated Data Packet Fields
     est_position_z_meters: float | None = None
     est_velocity_z_meters_per_s: float | None = None

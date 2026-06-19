@@ -37,14 +37,13 @@ class FlightDisplay:
         "_display_header",
         "_display_update_thread",
         "_launch_file",
-        "_pitch_at_startup",
         "_running",
         "_start_time",
         "end_mock_interrupted",
         "end_mock_natural",
     )
 
-    def __init__(self, context: Context, args: argparse.Namespace) -> None:
+    def __init__(self, context: 'Context', args: 'argparse.Namespace') -> None:
         """
         Initializes the FlightDisplay object.
 
@@ -63,15 +62,16 @@ class FlightDisplay:
             target=self.update_display, daemon=True, name="Real Time Display Thread"
         )
         self._current_pid = os.getpid()
+        
         # Create events to signal the end of the replay.
         self.end_mock_natural = threading.Event()
         self.end_mock_interrupted = threading.Event()
 
-        try:
-            # Try to get the launch file name (only available in MockFIRM)
-            self._launch_file = self._context.firm._log_file_path.name
-        except AttributeError:  # If it failed, that means we are running a real flight!
+        # Check if it's a real flight using the CLI args rather than try/except
+        if self._args.mode == "real":
             self._launch_file = "N/A"
+        else:
+            self._launch_file = self._args.path.name if self._args.path else "Unknown"
 
         # The string to show at the top of the display:
         self._display_header = f"{Y}{'=' * 15} {'REPLAY' if self._args.mode == 'mock' else 'REAL TIME'} INFO {'=' * 15}{RESET}"  # noqa: E501
@@ -92,33 +92,6 @@ class FlightDisplay:
         self._running = False
         self._display_update_thread.join()
 
-    def sound_alarm_if_imu_is_having_issues(self) -> None:
-        """
-        Sounds an audible alarm if the IMU has invalid fields or large
-        change in velocity.
-
-        This is most useful on real flights, where it is hard to see the
-        display due to sunlight.
-        """
-        has_large_acceleration = False
-        firm_queue_backlog = False
-
-        # If the absolute value of our acceleration is large in standby state, we have a problem:
-        if abs(((self._context.most_recent_firm_data_packet.raw_acceleration_z_gs**2)
-                + (self._context.most_recent_firm_data_packet.raw_acceleration_y_gs**2)
-                + (self._context.most_recent_firm_data_packet.raw_acceleration_x_gs**2)
-                )
-                ** 0.5) > 2.5:
-            has_large_acceleration = True
-
-        # If we have too many packets in one iteration, that means Firm is producing data faster
-        # # than we can consume it, which is a problem:
-        if self._context.context_data_packet.retrieved_firm_packets > 30:
-            firm_queue_backlog = True
-
-        if has_large_acceleration or firm_queue_backlog:
-            print("\a", end="")  # \a is the bell character, which makes a beep sound
-
     def update_display(self) -> None:
         """
         Updates the display with real-time data.
@@ -127,11 +100,13 @@ class FlightDisplay:
         ends.
         """
         # Don't print the flight data if we are in debug mode
+        if getattr(self._args, "debug", False):
+            return
 
         # Wait till we processed a data packet. This is to prevent the display from updating
         # before we have any data to display.
         while not (
-            self._context.context_data_packet and self._context.most_recent_firm_data_packet
+            self._context.context_data_packet and self._context.data_processor._last_data_packet
         ):
             pass
 
@@ -143,11 +118,10 @@ class FlightDisplay:
 
             # If we are running a real flight, check if there is any cause of concern:
             if self._args.mode == "real":
-                self.sound_alarm_if_imu_is_having_issues()
                 # We will stop the display when the rocket takes off (performance reasons)
-                #if self._context.state.name == "Launched":
-                #    self._update_display(DisplayEndingType.TAKEOFF)
-                #    break
+                if self._context.state.name == "MotorBurnState":
+                    self._update_display(DisplayEndingType.TAKEOFF)
+                    break
 
             time.sleep(0.01)  # Don't hog the CPU
 
@@ -159,21 +133,18 @@ class FlightDisplay:
 
     def _update_display(self, end_type: DisplayEndingType | None = None) -> None:
         """
-        Updates the ditsplay with real-time data.
+        Updates the display with real-time data.
 
         :param end_type: The type of ending for the flight data display.
         """
-        fetched_packets_in_main = self._context.context_data_packet.retrieved_firm_packets
-
-
+        data_processor = self._context.data_processor
 
         time_since_launch = (
-            (self._context.context_data_packet.update_timestamp_ns / 1_000_000_000)
-            - (self._context.launch_time_seconds
+            self._context.data_processor.current_timestamp_seconds
+            - self._context.launch_time_seconds
             if self._context.launch_time_seconds
-            else 0)
+            else 0
         )
-
 
         # Prepare output
         output = [
@@ -182,55 +153,25 @@ class FlightDisplay:
             f"Time since replay start:      {C}{time.time() - self._start_time:<10.2f}{RESET} {R}s{RESET}",  # noqa: E501
             f"{Y}{'=' * 12} REAL TIME FLIGHT DATA {'=' * 12}{RESET}",
             # Format time as MM:SS:
-            f"Time (CT):                {G}{self._context.context_data_packet.epoch_time}{RESET}",
-            f"Launch time:               {G}T+{time.strftime('%M:%S', time.gmtime(time_since_launch))}{RESET}",  # noqa: E501
-            f"State:                     {G}{self._context.state.name:<15}{RESET}", # noqa: E501
-            f"Altitude:                  {G}{self._context.most_recent_firm_data_packet.est_position_z_meters:<10.3f}{RESET} {R}m{RESET}", # noqa: E501
-            f"Total Acceleration:        {G}{self._context.total_acceleration:<10.3f}{RESET} {R}G{RESET}", # noqa: E501
-            f"Max Acceleration so far:   {G}{self._context.max_acceleration:<10.3}{RESET} {R}G{RESET}", # noqa: E501
+            f"Launch time:                 {G}T+{time.strftime('%M:%S', time.gmtime(time_since_launch))}{RESET}",  # noqa: E501
+            f"State:                       {G}{self._context.state.name:<15}{RESET}",
+            f"Current velocity:            {G}{data_processor.vertical_velocity:<10.2f}{RESET} {R}m/s{RESET}",  # noqa: E501
+            f"Max velocity so far:         {G}{data_processor.max_vertical_velocity:<10.2f}{RESET} {R}m/s{RESET}",  # noqa: E501
+            f"Current height:              {G}{data_processor.current_altitude:<10.2f}{RESET} {R}m{RESET}",  # noqa: E501
+            f"Max height so far:           {G}{data_processor.max_altitude:<10.2f}{RESET} {R}m{RESET}",  # noqa: E501
         ]
 
-
-        if self._context.grave is not None:
-            output.extend(
-                [
-                    f"Latch Status:              {G}{self._context.grave_data_packet.latch!s:<10}{RESET}",
-                    f"Ejection Status:           {G}{self._context.grave_data_packet.ejecting_zombie!s:<10}{RESET}",
-                ]
-            )
-
-        if self._context.zombie is not None:
-            output.extend(
-                [
-                    f"Activating Legs:           {G}{self._context.zombie_data_packet.activating_legs!s:<10}{RESET}",
-                    f"Orientation:               {G}{self._context.is_oriented!s:<10}{RESET}",
-                ]
-            )
-            if self._context.context_data_packet.state.__name__ == "ZombieDrillingState":
-                output.extend(
-                    [
-                        f"Motor Current:             {G}{self._context.zombie.current_a:<10.3f}{RESET} {R}A{RESET}",
-                    ]
-                )
-            output.extend(
-                [
-                    f"{R}{self._context.zombie.system_message}{RESET}",
-                ]
-            )
-
-
-
         # Adds additional info to the display if -v was specified
-        #if self._args.verbose:
-        #    output.extend(
-        #        [
-        #            f"{Y}{'=' * 18} DEBUG INFO {'=' * 17}{RESET}",
-        #            f"Fetched packets in Main:         {G}{fetched_packets_in_main:<10}{RESET} {R}packets{RESET}",  # noqa: E501
-        #            f"Log buffer size:                 {G}{len(self._context.logger._log_buffer):<10}{RESET} {R}packets{RESET}",  # noqa: E501
-        #            # Use htop -H -p <PID> to see thread CPU usage
-        #            f"Current process ID:              {G}{self._current_pid:<10}{RESET} ",
-        #        ]
-        #    )
+        if getattr(self._args, "verbose", False):
+            output.extend(
+                [
+                    f"{Y}{'=' * 18} DEBUG INFO {'=' * 17}{RESET}",
+                    f"Average acceleration:        {G}{data_processor.average_vertical_acceleration:<10.2f}{RESET} {R}m/s^2{RESET}",  # noqa: E501
+                    f"Log buffer size:             {G}{len(self._context.logger._log_buffer):<10}{RESET} {R}packets{RESET}",  # noqa: E501
+                    # Use htop -H -p <PID> to see thread CPU usage
+                    f"Current process ID:          {G}{self._current_pid:<10}{RESET} ",
+                ]
+            )
 
         # Print the output
         print("\n".join(output))

@@ -26,8 +26,6 @@ if typing.TYPE_CHECKING:
     from firm_client import FIRMDataPacket
 
     from payload.data_handling.packets.context_data_packet import ContextDataPacket
-    from payload.data_handling.packets.grave_data_packet import GraveDataPacket
-    from payload.data_handling.packets.zombie_data_packet import ZombieDataPacket
 
 DecodedLoggerDataPacket = list[int | float | str]
 """
@@ -121,8 +119,6 @@ class Logger:
     def _prepare_logger_packets(
         context_data_packet: ContextDataPacket,
         firm_data_packets: list[FIRMDataPacket],
-        grave_data_packet: GraveDataPacket,
-        zombie_data_packet: ZombieDataPacket,
     ) -> list[LoggerDataPacket]:
         """
         Creates a data packet representing a row of data to be logged.
@@ -134,27 +130,13 @@ class Logger:
         """
         logger_data_packets: list[LoggerDataPacket] = []
 
-        # Convert the imu data packets to a LoggerDataPacket:
+        # Convert the firm data packets to a LoggerDataPacket:
         for firm_data_packet in firm_data_packets:
             logger_packet = LoggerDataPacket(
                 timestamp_epoch=context_data_packet.epoch_time,
                 state_letter=context_data_packet.state.__name__,
                 timestamp_seconds=firm_data_packet.timestamp_seconds,
             )
-
-            # Get the IMU data packet fields:
-            # Performance comparison (python 3.13.1 on x86_64 linux):
-            # - isinstance is 45.2% faster than match statement
-            # - hasattr is 20.57% faster than isinstance
-            # - type() is 34.85% faster than hasattr
-            logger_packet.nitrogen = zombie_data_packet.nitrogen
-            logger_packet.pH = zombie_data_packet.pH
-            logger_packet.electrical_conductivity = zombie_data_packet.electrical_conductivity
-
-            logger_packet.ejecting_zombie = grave_data_packet.ejecting_zombie
-            logger_packet.latch = grave_data_packet.latch
-            logger_packet.activating_legs = zombie_data_packet.activating_legs
-            logger_packet.checking_orientation = zombie_data_packet.checking_orientation
 
             logger_packet.est_position_z_meters = firm_data_packet.est_position_z_meters
             logger_packet.est_velocity_z_meters_per_s = firm_data_packet.est_velocity_z_meters_per_s
@@ -191,23 +173,17 @@ class Logger:
         self,
         context_data_packet: ContextDataPacket,
         firm_data_packets: list[FIRMDataPacket],
-        grave_data_packet: GraveDataPacket,
-        zombie_data_packet: ZombieDataPacket,
     ) -> None:
         """
         Logs the current state, extension, and IMU data to the CSV file.
 
         :param context_data_packet: The Context Data Packet to log.
         :param firm_data_packets: The IMU data packets to log.
-        :param grave_data_packet: The processor data packets to log.
-        :param zombie_data_packet: The most recent apogee predictor data packet to log.
         """
         # We are populating a list with the fields of the logger data packet
         logger_data_packets: list[LoggerDataPacket] = Logger._prepare_logger_packets(
             context_data_packet,
             firm_data_packets,
-            grave_data_packet,
-            zombie_data_packet,
         )
 
         # If we are not in Standby or Landed State, we should log the buffer if it's not empty:

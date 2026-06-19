@@ -62,20 +62,6 @@ def get_all_packets_from_queue(packet_queue: queue.SimpleQueue, block: bool) -> 
     return items
 
 
-def deadband(input_value: float, threshold: float) -> float:
-    """
-    Returns 0.0 if input_value is within the deadband threshold.
-
-    Otherwise, returns input_value adjusted by the threshold.
-    :param input_value: The value to apply the deadband to.
-    :param threshold: The deadband threshold.
-    :return: Adjusted input_value or 0.0 if within the deadband.
-    """
-    if abs(input_value) < threshold:
-        return 0.0
-    return input_value
-
-
 def arg_parser() -> argparse.Namespace:
     """Parse CLI arguments for the payload program."""
 
@@ -120,13 +106,6 @@ def arg_parser() -> argparse.Namespace:
         action="store_true",
         help="Run replay at full speed (mock mode only).",
     )
-    
-    parser.add_argument(
-        "-r",
-        "--real-motors",
-        action="store_true",
-        help="Run replay with actual motor operation.",
-    )
 
     args = parser.parse_args()
 
@@ -143,7 +122,5 @@ def arg_parser() -> argparse.Namespace:
     else:
         args.mode = "real"
         args.path = None
-        
-    args.motor = args.real_motors
 
     return args
